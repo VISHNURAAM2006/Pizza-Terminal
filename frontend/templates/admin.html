@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - System Monitor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="nav-links">
+        <a href="/">Terminal</a>
+        <a href="/gold" style="color: var(--gold)">VIP Terminal</a>
+        <a href="/admin" style="font-weight: 600; color: white;">Dashboard</a>
+    </div>
+
+    <div class="admin-container glass-panel">
+        <h1 style="text-align: left; margin-bottom: 30px;">System Status</h1>
+
+        <div class="grid">
+            <!-- Active Chef Threads -->
+            <div>
+                <h2>Internal Work (Thread Pool)</h2>
+                <div id="chefs-container">
+                    <p style="color: var(--text-muted)">Loading thread status...</p>
+                </div>
+            </div>
+
+            <!-- Wait Queue -->
+            <div>
+                <h2>Order Queue</h2>
+                <div id="queue-container">
+                    <p style="color: var(--text-muted)">Loading queue...</p>
+                </div>
+            </div>
+        </div>
+
+        <hr style="border: 0; height: 1px; background: var(--glass-border); margin: 30px 0;">
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 style="margin: 0;">History Logger</h2>
+            <button onclick="clearLogs()" class="clear-btn">Clear Logs</button>
+        </div>
+
+        <div style="max-height: 400px; overflow-y: auto;">
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>Log Entry</th>
+                    </tr>
+                </thead>
+                <tbody id="history-container">
+                    <tr><td>Loading history...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function fetchStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+
+                if (data.error) {
+                    console.error("Server down", data.error);
+                    return;
+                }
+
+                // Render Chefs
+                const chefsDiv = document.getElementById('chefs-container');
+                chefsDiv.innerHTML = '';
+                data.chefs.forEach(chef => {
+                    const div = document.createElement('div');
+                    div.className = 'chef-card';
+                    
+                    let content = `<div><strong>Chef Thread ${chef.id}</strong>`;
+                    if (chef.busy) {
+                        content += `<p style="font-size: 0.9em; margin-top: 5px; color: var(--text-muted)">
+                                    Preparing: <span style="color:white">${chef.pizza}</span> for ${chef.user}</p></div>`;
+                        content += `<span class="chef-status-badge status-busy">BUSY</span>`;
+                    } else {
+                        content += `</div><span class="chef-status-badge status-idle">IDLE</span>`;
+                    }
+                    
+                    div.innerHTML = content;
+                    chefsDiv.appendChild(div);
+                });
+
+                // Render Queue
+                const queueDiv = document.getElementById('queue-container');
+                queueDiv.innerHTML = '';
+                if (data.queue.length === 0) {
+                    queueDiv.innerHTML = '<p style="color: var(--text-muted)">No orders waiting.</p>';
+                } else {
+                    data.queue.forEach((order, index) => {
+                        const div = document.createElement('div');
+                        div.className = 'chef-card';
+                        div.style.padding = '10px 15px';
+                        
+                        let badge = order.gold ? '<span style="color: var(--gold); font-size: 0.8em; margin-left:10px;">★ VIP Priority</span>' : '';
+                        
+                        div.innerHTML = `
+                            <div>
+                                <strong style="font-size: 0.9em">#${order.id} - ${order.user}</strong> ${badge}
+                                <p style="font-size: 0.85em; color: var(--text-muted)">
+                                    ${order.pizza} (Seek Time: ${order.prep}s)
+                                </p>
+                            </div>
+                        `;
+                        queueDiv.appendChild(div);
+                    });
+                }
+
+                // Render History
+                const historyDiv = document.getElementById('history-container');
+                historyDiv.innerHTML = '';
+                if (data.history.length === 0) {
+                    historyDiv.innerHTML = '<tr><td>No history yet.</td></tr>';
+                } else {
+                    data.history.forEach(log => {
+                        const tr = document.createElement('tr');
+                        
+                        let icon = '📝';
+                        if (log.includes("Priority")) icon = '⭐';
+                        else if (log.includes("SSTF")) icon = '⏱️';
+                        
+                        tr.innerHTML = `<td><span style="margin-right:10px">${icon}</span> ${log}</td>`;
+                        historyDiv.appendChild(tr);
+                    });
+                }
+            } catch (err) {
+                console.error("Failed to fetch status", err);
+            }
+        }
+
+        async function clearLogs() {
+            if (!confirm("Are you sure you want to clear all history logs?")) return;
+            try {
+                await fetch('/api/clear_logs', { method: 'POST' });
+                fetchStatus();
+            } catch (err) {
+                console.error("Failed to clear logs", err);
+            }
+        }
+
+        // Poll every 1 second
+        setInterval(fetchStatus, 1000);
+        fetchStatus();
+    </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ 'VIP Gold Pizza Terminal' if is_gold else 'Pizza Terminal' }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{{ 'gold-theme' if is_gold else '' }}">
+
+    <div class="nav-links">
+        <a href="/">Standard Order</a>
+        <a href="/gold" style="color: var(--gold)">VIP Order</a>
+        <a href="/admin">Admin Dashboard</a>
+    </div>
+
+    <div class="form-container glass-panel">
+        <h1>{{ 'VIP Request' if is_gold else 'Place Order' }}</h1>
+        <p style="text-align: center; color: var(--text-muted); margin-bottom: 30px;">
+            {{ 'Your order will jump to the front of the queue.' if is_gold else 'Order your pizza and wait for the chef.' }}
+        </p>
+
+        <form id="orderForm">
+            <div class="form-group">
+                <label for="username">Name</label>
+                <input type="text" id="username" name="username" placeholder="Enter your name" required autocomplete="off">
+            </div>
+
+            <div class="form-group">
+                <label for="pizza">Select Pizza</label>
+                <select id="pizza" name="pizza" required>
+                    <option value="Margherita">Margherita (4s)</option>
+                    <option value="Pepperoni">Pepperoni (6s)</option>
+                    <option value="Veggie">Veggie (5s)</option>
+                    <option value="Hawaiian">Hawaiian (7s)</option>
+                    <option value="Meat Lovers">Meat Lovers (9s)</option>
+                    <option value="Cheese">Classic Cheese (3s)</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn">
+                {{ 'Dispatch Priority Order' if is_gold else 'Send Order' }}
+            </button>
+        </form>
+
+        <div id="statusMessage" style="margin-top: 20px; text-align: center; display: none;"></div>
+    </div>
+
+    <script>
+        document.getElementById('orderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const btn = document.querySelector('.btn');
+            btn.disabled = true;
+            btn.style.opacity = '0.7';
+
+            const username = document.getElementById('username').value;
+            const pizza = document.getElementById('pizza').value;
+            const is_gold = {{ '1' if is_gold else '0' }};
+
+            try {
+                const response = await fetch('/submit_order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username, pizza_type: pizza, is_gold: is_gold })
+                });
+                
+                const data = await response.json();
+                const statusDiv = document.getElementById('statusMessage');
+                statusDiv.style.display = 'block';
+                statusDiv.style.color = data.success ? '#32cd32' : '#ff6347';
+                statusDiv.innerText = data.message;
+                
+                if(data.success) {
+                    document.getElementById('orderForm').reset();
+                }
+            } catch (err) {
+                const statusDiv = document.getElementById('statusMessage');
+                statusDiv.style.display = 'block';
+                statusDiv.style.color = '#ff6347';
+                statusDiv.innerText = "Network Error!";
+            } finally {
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                }, 1000);
+            }
+        });
+    </script>
+</body>
+</html>
